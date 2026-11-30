@@ -45,7 +45,7 @@
     "test:coverage": "vitest run --coverage"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20260702.1",
+    "@cloudflare/workers-types": "^5.20261127.1",
     "@commitlint/cli": "^21.2.4",
     "@semantic-release/changelog": "^6.0.3",
     "@semantic-release/git": "^11.0.1",
@@ -72,7 +72,7 @@
     "typescript": "^6.0.3",
     "vercel": "^65.5.0",
     "vitest": "^4.1.11",
-    "wrangler": "^4.107.1"
+    "wrangler": "^4.169.0"
   },
   "config": {
     "commitizen": {
