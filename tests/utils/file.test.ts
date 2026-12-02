@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { getFileExtension } from '@/utils/file'
+import {
+    generateRandomId,
+    getFileExtension,
+    normalizeContentType,
+    sanitizeFilename,
+} from '@/utils/file'
 
 describe('getFileExtension', () => {
     it('returns jpg for image/jpeg', () => {
@@ -30,11 +35,63 @@ describe('getFileExtension', () => {
         expect(getFileExtension('image/tiff')).toBe('tiff')
     })
 
-    it('throws for null content type', () => {
-        expect(() => getFileExtension(null)).toThrow('Content-Type is required')
+    it('returns undefined for null content type', () => {
+        expect(getFileExtension(null)).toBeUndefined()
     })
 
     it('returns undefined for unknown content type', () => {
         expect(getFileExtension('image/unknown')).toBeUndefined()
+    })
+
+    it('normalizes content type parameters and case', () => {
+        expect(getFileExtension('IMAGE/JPEG; charset=binary')).toBe('jpg')
+        expect(getFileExtension('image/svg+xml;charset=utf-8')).toBe('svg')
+    })
+})
+
+describe('normalizeContentType', () => {
+    it('strips parameters and lowercases', () => {
+        expect(normalizeContentType(' Image/PNG ; charset=utf-8 ')).toBe('image/png')
+    })
+
+    it('returns null for empty input', () => {
+        expect(normalizeContentType('')).toBeNull()
+        expect(normalizeContentType(undefined)).toBeNull()
+    })
+})
+
+describe('sanitizeFilename', () => {
+    it('accepts safe filenames', () => {
+        expect(sanitizeFilename('photo-1.jpg')).toBe('photo-1.jpg')
+        expect(sanitizeFilename('a_b.c.png')).toBe('a_b.c.png')
+    })
+
+    it('rejects path separators and traversal', () => {
+        expect(sanitizeFilename('../evil.jpg')).toBeNull()
+        expect(sanitizeFilename('a/b.jpg')).toBeNull()
+        expect(sanitizeFilename('a\\b.jpg')).toBeNull()
+        expect(sanitizeFilename('a..b.jpg')).toBeNull()
+    })
+
+    it('rejects hidden, empty and overlong names', () => {
+        expect(sanitizeFilename('.env')).toBeNull()
+        expect(sanitizeFilename('')).toBeNull()
+        expect(sanitizeFilename('a'.repeat(129))).toBeNull()
+    })
+
+    it('rejects control characters and shell metacharacters', () => {
+        expect(sanitizeFilename('a b.jpg')).toBeNull()
+        expect(sanitizeFilename('a;b.jpg')).toBeNull()
+        expect(sanitizeFilename('a\nb.jpg')).toBeNull()
+    })
+})
+
+describe('generateRandomId', () => {
+    it('returns unpredictable, URL-safe identifiers', () => {
+        const first = generateRandomId()
+        const second = generateRandomId()
+        expect(first).toMatch(/^[0-9a-f]{8,64}$/)
+        expect(second).toMatch(/^[0-9a-f]{8,64}$/)
+        expect(first).not.toBe(second)
     })
 })

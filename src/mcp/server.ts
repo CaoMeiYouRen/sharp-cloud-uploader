@@ -3,25 +3,66 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp'
 import * as z from 'zod/v4'
 import dayjs from 'dayjs'
 import { Bindings } from '../types'
-import { fetchWithoutBrotli } from '@/utils/fetch'
-import { getFileType, getFileExtension } from '@/utils/file'
+import {
+    readBodyWithLimit,
+    ResponseTooLargeError,
+    safeFetch,
+    UnsafeContentEncodingError,
+    UnsafeUrlError,
+} from '@/utils/fetch'
+import {
+    generateRandomId,
+    getFileType,
+    getFileExtension,
+    normalizeContentType,
+    sanitizeFilename,
+} from '@/utils/file'
 import { getHeaders } from '@/utils/referers'
 import { StorageFactory } from '@/libs/storage-factory'
-import { compressImage, Format } from '@/utils/sharp'
+import { compressImage, Format, SvgUploadDisabledError } from '@/utils/sharp'
+import { InvalidSvgError } from '@/utils/svg'
+import { isTruthy, parseInteger } from '@/env'
+import { isUrlWithinBase } from '@/utils/url'
 
 function getEnvValue(env: Bindings) {
     const STORAGE_TYPE = env.STORAGE_TYPE || 's3'
     const BUCKET_PREFIX = env.BUCKET_PREFIX || ''
     const IMAGE_QUALITY = (() => {
-        const parsed = Number.parseInt(env.IMAGE_QUALITY || '', 10)
-        if (Number.isNaN(parsed)) {
-            return 90
-        }
+        const parsed = parseInteger(env.IMAGE_QUALITY, 90)
         return Math.min(Math.max(parsed, 1), 100)
     })()
-    const MAX_BODY_SIZE = parseInt(env.MAX_BODY_SIZE) || 100 * 1024 * 1024
+    const MAX_BODY_SIZE = parseInteger(env.MAX_BODY_SIZE, 100 * 1024 * 1024)
+    const configuredDownloadLimit = parseInteger(env.MAX_DOWNLOAD_SIZE, 0)
+    const MAX_DOWNLOAD_SIZE = configuredDownloadLimit > 0 ? configuredDownloadLimit : MAX_BODY_SIZE
+    const TIMEOUT = (() => {
+        const parsed = parseInteger(env.TIMEOUT, 60000)
+        return parsed > 0 ? parsed : 60000
+    })()
+    const SVG_SANITIZE = isTruthy(env.SVG_SANITIZE, true)
     const BASE_URL = env.S3_BASE_URL || env.R2_BASE_URL
-    return { STORAGE_TYPE, BUCKET_PREFIX, IMAGE_QUALITY, MAX_BODY_SIZE, BASE_URL }
+    return { STORAGE_TYPE, BUCKET_PREFIX, IMAGE_QUALITY, MAX_BODY_SIZE, MAX_DOWNLOAD_SIZE, TIMEOUT, SVG_SANITIZE, BASE_URL }
+}
+
+function describeUploadError(error: unknown): string {
+    if (error instanceof UnsafeContentEncodingError) {
+        return '不支持 Brotli 编码的响应'
+    }
+    if (error instanceof UnsafeUrlError) {
+        return error.message
+    }
+    if (error instanceof ResponseTooLargeError) {
+        return '图片大小超过限制'
+    }
+    if (error instanceof InvalidSvgError) {
+        return '无效的 SVG 内容'
+    }
+    if (error instanceof SvgUploadDisabledError) {
+        return 'SVG 上传已禁用'
+    }
+    if (error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+        return '下载超时'
+    }
+    return '上传失败'
 }
 
 export function createMcpServer(env: Bindings): McpServer {
@@ -40,11 +81,11 @@ export function createMcpServer(env: Bindings): McpServer {
             }),
         },
         async ({ url, quality }) => {
-            const { STORAGE_TYPE, BUCKET_PREFIX, IMAGE_QUALITY, BASE_URL } = getEnvValue(env)
+            const { STORAGE_TYPE, BUCKET_PREFIX, IMAGE_QUALITY, MAX_DOWNLOAD_SIZE, TIMEOUT, SVG_SANITIZE, BASE_URL } = getEnvValue(env)
             const finalQuality = quality ?? IMAGE_QUALITY
 
             // 去重：如果已经是 S3/R2 上的图片，直接返回
-            if (BASE_URL && url.startsWith(BASE_URL)) {
+            if (BASE_URL && isUrlWithinBase(url, BASE_URL)) {
                 return {
                     content: [{ type: 'text' as const, text: JSON.stringify({ url, status: 200, success: true, deduplicated: true }) }],
                 }
@@ -53,17 +94,21 @@ export function createMcpServer(env: Bindings): McpServer {
             try {
                 const headers = getHeaders(url)
                 // CVE-2026-111497：拒绝 br 响应，避免 Node 的 Brotli 解码器处理不可信数据
-                const response = await fetchWithoutBrotli(url, { headers })
+                const response = await safeFetch(url, {
+                    headers,
+                    signal: AbortSignal.timeout(TIMEOUT),
+                })
                 if (!response.ok) {
+                    await response.body?.cancel().catch(() => undefined)
                     return {
                         content: [{ type: 'text' as const, text: `下载失败: HTTP ${response.status} ${response.statusText}` }],
                         isError: true,
                     }
                 }
 
-                const body = await response.arrayBuffer()
-                const contentType = response.headers.get('Content-Type')
-                    || await getFileType(Buffer.from(body))
+                const body = await readBodyWithLimit(response, MAX_DOWNLOAD_SIZE)
+                const contentType = normalizeContentType(response.headers.get('Content-Type'))
+                    || await getFileType(body)
                     || 'application/octet-stream'
 
                 if (!contentType.startsWith('image/')) {
@@ -74,12 +119,24 @@ export function createMcpServer(env: Bindings): McpServer {
                 }
 
                 const extension = getFileExtension(contentType)
+                if (!extension) {
+                    return {
+                        content: [{ type: 'text' as const, text: `不支持的文件类型: ${contentType}` }],
+                        isError: true,
+                    }
+                }
+                if (extension === 'svg' && !SVG_SANITIZE) {
+                    return {
+                        content: [{ type: 'text' as const, text: 'SVG 上传已禁用' }],
+                        isError: true,
+                    }
+                }
+
                 const timestamp = dayjs().format('YYYYMMDDHHmmssSSS')
-                const random = Math.random().toString(36).slice(2, 9)
-                const key = `${BUCKET_PREFIX}${timestamp}-${random}.${extension}`
+                const key = `${BUCKET_PREFIX}${timestamp}-${generateRandomId()}.${extension}`
 
                 const storage = StorageFactory.getStorage(STORAGE_TYPE, env)
-                const compressedBody = await compressImage(Buffer.from(body), extension as Format, finalQuality)
+                const compressedBody = await compressImage(Buffer.from(body), extension as Format, finalQuality, { sanitizeSvg: SVG_SANITIZE })
                 const result = await storage.upload(compressedBody, key, contentType)
 
                 return {
@@ -87,7 +144,7 @@ export function createMcpServer(env: Bindings): McpServer {
                 }
             } catch (error) {
                 return {
-                    content: [{ type: 'text' as const, text: `上传失败: ${error instanceof Error ? error.message : String(error)}` }],
+                    content: [{ type: 'text' as const, text: describeUploadError(error) }],
                     isError: true,
                 }
             }
@@ -101,11 +158,11 @@ export function createMcpServer(env: Bindings): McpServer {
             inputSchema: z.object({
                 base64: z.string().describe('Base64 编码的图片数据，支持 `data:image/xxx;base64,...` data URI 格式'),
                 quality: z.number().int().min(1).max(100).optional().describe('压缩质量 (1-100)，默认使用服务端配置'),
-                filename: z.string().optional().describe('自定义文件名（不含路径前缀），不传则自动生成'),
+                filename: z.string().optional().describe('自定义文件名（不含路径前缀，仅允许字母数字点下划线短横线），会附加随机前缀以避免覆盖已有对象'),
             }),
         },
         async ({ base64, quality, filename }) => {
-            const { STORAGE_TYPE, BUCKET_PREFIX, IMAGE_QUALITY, MAX_BODY_SIZE } = getEnvValue(env)
+            const { STORAGE_TYPE, BUCKET_PREFIX, IMAGE_QUALITY, MAX_BODY_SIZE, SVG_SANITIZE } = getEnvValue(env)
             const finalQuality = quality ?? IMAGE_QUALITY
 
             try {
@@ -127,7 +184,7 @@ export function createMcpServer(env: Bindings): McpServer {
                     }
                 }
 
-                const contentType = detectedContentType
+                const contentType = normalizeContentType(detectedContentType)
                     || await getFileType(body)
                     || 'application/octet-stream'
 
@@ -139,14 +196,35 @@ export function createMcpServer(env: Bindings): McpServer {
                 }
 
                 const extension = getFileExtension(contentType)
+                if (!extension) {
+                    return {
+                        content: [{ type: 'text' as const, text: `不支持的文件类型: ${contentType}` }],
+                        isError: true,
+                    }
+                }
+                if (extension === 'svg' && !SVG_SANITIZE) {
+                    return {
+                        content: [{ type: 'text' as const, text: 'SVG 上传已禁用' }],
+                        isError: true,
+                    }
+                }
+
+                const safeFilename = filename ? sanitizeFilename(filename) : null
+                if (filename && !safeFilename) {
+                    return {
+                        content: [{ type: 'text' as const, text: '非法文件名：仅允许字母、数字、点、下划线和短横线，且不能包含路径' }],
+                        isError: true,
+                    }
+                }
+
                 const timestamp = dayjs().format('YYYYMMDDHHmmssSSS')
-                const random = Math.random().toString(36).slice(2, 9)
-                const key = filename
-                    ? `${BUCKET_PREFIX}${filename}`
-                    : `${BUCKET_PREFIX}${timestamp}-${random}.${extension}`
+                // 即使提供了自定义文件名，也加上随机前缀，避免覆盖桶内已有对象
+                const key = safeFilename
+                    ? `${BUCKET_PREFIX}${timestamp}-${generateRandomId()}-${safeFilename}`
+                    : `${BUCKET_PREFIX}${timestamp}-${generateRandomId()}.${extension}`
 
                 const storage = StorageFactory.getStorage(STORAGE_TYPE, env)
-                const compressedBody = await compressImage(body, extension as Format, finalQuality)
+                const compressedBody = await compressImage(body, extension as Format, finalQuality, { sanitizeSvg: SVG_SANITIZE })
                 const result = await storage.upload(compressedBody, key, contentType)
 
                 return {
@@ -154,7 +232,7 @@ export function createMcpServer(env: Bindings): McpServer {
                 }
             } catch (error) {
                 return {
-                    content: [{ type: 'text' as const, text: `上传失败: ${error instanceof Error ? error.message : String(error)}` }],
+                    content: [{ type: 'text' as const, text: describeUploadError(error) }],
                     isError: true,
                 }
             }
@@ -177,7 +255,6 @@ export function createMcpServer(env: Bindings): McpServer {
                         bucketPrefix: BUCKET_PREFIX,
                         defaultQuality: IMAGE_QUALITY,
                         maxBodySize: MAX_BODY_SIZE,
-                        nodeVersion: process.version,
                         version: '1.3.3',
                     }),
                 }],
@@ -193,7 +270,7 @@ export function createMcpServer(env: Bindings): McpServer {
             mimeType: 'application/json',
         },
         async () => {
-            const { STORAGE_TYPE, BUCKET_PREFIX, IMAGE_QUALITY, MAX_BODY_SIZE } = getEnvValue(env)
+            const { STORAGE_TYPE, BUCKET_PREFIX, IMAGE_QUALITY, MAX_BODY_SIZE, TIMEOUT } = getEnvValue(env)
             return {
                 contents: [{
                     uri: 'image-uploader://config',
@@ -203,7 +280,7 @@ export function createMcpServer(env: Bindings): McpServer {
                         bucketPrefix: BUCKET_PREFIX,
                         defaultQuality: IMAGE_QUALITY,
                         maxBodySize: MAX_BODY_SIZE,
-                        timeout: parseInt(env.TIMEOUT) || 60000,
+                        timeout: TIMEOUT,
                         version: '1.3.3',
                     }, null, 2),
                 }],

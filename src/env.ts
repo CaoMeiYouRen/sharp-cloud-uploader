@@ -1,15 +1,48 @@
 import dotenv from 'dotenv'
 import { getRuntimeKey } from 'hono/adapter'
-const result = dotenv.config({
+dotenv.config({
     path: [
         '.env.local',
         '.env',
     ],
 })
-const envObj = result.parsed
 
-if (process.env.NODE_ENV === 'development') {
-    console.log('envObj', envObj)
+/**
+ * 解析布尔配置。未设置或无法识别时返回 defaultValue。
+ */
+export function isTruthy(value: unknown, defaultValue = false): boolean {
+    if (value === undefined || value === null || value === '') {
+        return defaultValue
+    }
+    const normalized = String(value).trim().toLowerCase()
+    if (['true', '1', 'yes', 'on'].includes(normalized)) {
+        return true
+    }
+    if (['false', '0', 'no', 'off'].includes(normalized)) {
+        return false
+    }
+    return defaultValue
+}
+
+/**
+ * 解析整数配置。未设置或非法时返回 fallback。
+ */
+export function parseInteger(value: unknown, fallback: number): number {
+    const parsed = Number.parseInt(String(value ?? ''), 10)
+    return Number.isFinite(parsed) ? parsed : fallback
+}
+
+/**
+ * 解析逗号分隔列表。
+ */
+export function parseList(value: unknown): string[] {
+    if (!value) {
+        return []
+    }
+    return String(value)
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean)
 }
 
 export const __PROD__ = process.env.NODE_ENV === 'production'

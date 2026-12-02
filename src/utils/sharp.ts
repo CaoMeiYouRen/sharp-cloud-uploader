@@ -1,22 +1,43 @@
 import { Buffer } from 'buffer'
 import type { Sharp } from 'sharp'
 import { IS_CLOUDFLARE_WORKERS } from '@/env'
+import { sanitizeSvg } from '@/utils/svg'
 
 export type Format = 'jpeg' | 'jpg' | 'png' | 'webp' | 'jp2' | 'tiff' | 'avif' | 'heif' | 'jxl' | 'svg' | 'gif'
+
+export class SvgUploadDisabledError extends Error {
+    constructor() {
+        super('SVG 上传已禁用')
+        this.name = 'SvgUploadDisabledError'
+    }
+}
+
+export interface CompressImageOptions {
+    /** 是否清洗 SVG，默认 true；显式 false 时拒绝 SVG */
+    sanitizeSvg?: boolean
+}
 
 /**
  * 压缩图片
  * @param input 输入图片
  * @param format 输出格式
  * @param quality 压缩质量 默认 80
+ * @param options 额外选项
  * @returns 压缩后的图片
  */
 export async function compressImage(
     input: Buffer,
     format: Format,
     quality: number = 80,
+    options: CompressImageOptions = {},
 ): Promise<Buffer> {
     const normalizedQuality = Math.min(Math.max(Math.round(quality), 1), 100)
+    if (format === 'svg') {
+        if (options.sanitizeSvg === false) {
+            throw new SvgUploadDisabledError()
+        }
+        return Buffer.from(sanitizeSvg(input), 'utf8')
+    }
     if (IS_CLOUDFLARE_WORKERS) {
         // 由于 Cloudflare Workers 不支持使用 sharp 库，所以直接返回原图
         return input
@@ -87,8 +108,6 @@ export async function compressImage(
                 effort: Math.max(1, Math.floor(normalizedQuality / 10)), // CPU 压缩级别
             })
             break
-        case 'svg':
-            return input // SVG 格式不支持压缩，直接返回原图
         default:
             // 如果不支持压缩就保持原样
             compressedImage = image

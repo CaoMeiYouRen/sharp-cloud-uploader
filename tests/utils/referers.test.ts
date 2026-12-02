@@ -31,4 +31,8 @@ describe('getHeaders', () => {
         const headers = getHeaders('https://sub.domain.weibocdn.com/img.jpg')
         expect(headers).toEqual({ referer: 'https://weibo.com/' })
     })
+
+    it('returns empty object for invalid URLs', () => {
+        expect(getHeaders('not a url')).toEqual({})
+    })
 })

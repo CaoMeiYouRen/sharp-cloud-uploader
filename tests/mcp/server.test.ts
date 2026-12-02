@@ -11,6 +11,7 @@ vi.mock('@/libs/storage-factory', () => ({
 
 vi.mock('@/utils/sharp', () => ({
     compressImage: vi.fn().mockImplementation((buffer: Buffer) => Promise.resolve(buffer)),
+    SvgUploadDisabledError: class SvgUploadDisabledError extends Error {},
 }))
 
 vi.mock('@/utils/referers', () => ({
@@ -24,6 +25,7 @@ vi.mock('dayjs', () => {
 })
 
 import { Bindings } from '@/types'
+import { isUrlWithinBase } from '@/utils/url'
 
 const testEnv: Bindings = {
     NODE_ENV: 'test',
@@ -34,6 +36,14 @@ const testEnv: Bindings = {
     MAX_BODY_SIZE: '104857600',
     IMAGE_QUALITY: '90',
     AUTH_TOKEN: '',
+    ALLOW_UNAUTHENTICATED: 'true',
+    SVG_SANITIZE: 'true',
+    CORS_ORIGINS: '',
+    MCP_ALLOWED_HOSTS: '',
+    MCP_ALLOWED_ORIGINS: '',
+    RATE_LIMIT_MAX: '0',
+    RATE_LIMIT_WINDOW_MS: '60000',
+    MAX_DOWNLOAD_SIZE: '',
     BUCKET_PREFIX: 'test/',
     STORAGE_TYPE: 's3',
     S3_BASE_URL: 'https://cdn.example.com',
@@ -65,16 +75,15 @@ describe('createMcpServer', () => {
 })
 
 describe('MCP business logic', () => {
-    it('deduplicates URLs matching S3_BASE_URL', () => {
-        const baseUrl = 'https://cdn.example.com'
-        const url = 'https://cdn.example.com/already-uploaded.jpg'
-        expect(url.startsWith(baseUrl)).toBe(true)
+    it('deduplicates URLs within the storage base URL', () => {
+        expect(isUrlWithinBase('https://cdn.example.com/already-uploaded.jpg', 'https://cdn.example.com')).toBe(true)
+        expect(isUrlWithinBase('https://cdn.example.com/path/a.jpg', 'https://cdn.example.com/path')).toBe(true)
     })
 
-    it('does not deduplicate URLs from different origins', () => {
-        const baseUrl = 'https://cdn.example.com'
-        const url = 'https://other.com/image.jpg'
-        expect(url.startsWith(baseUrl)).toBe(false)
+    it('does not deduplicate prefix-spoofed or cross-origin URLs', () => {
+        expect(isUrlWithinBase('https://cdn.example.com.evil.tld/image.jpg', 'https://cdn.example.com')).toBe(false)
+        expect(isUrlWithinBase('https://other.com/image.jpg', 'https://cdn.example.com')).toBe(false)
+        expect(isUrlWithinBase('https://cdn.example.com.evil.tld/image.jpg', 'https://cdn.example.com')).toBe(false)
     })
 
     it('parses data URI with MIME type', () => {

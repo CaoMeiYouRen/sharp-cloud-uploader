@@ -18,13 +18,18 @@ const referers = [
 ]
 // 处理 Referer
 export function getHeaders(url: string): Record<string, string> {
+    let urlObj: URL
+    try {
+        urlObj = new URL(url)
+    } catch {
+        return {}
+    }
     for (const referer of referers) {
-        const urlObj = new URL(url)
         if (urlObj.host.endsWith(referer.host)) {
             return {
                 referer: referer.referer,
             }
         }
     }
-    return {} as Record<string, string>
+    return {}
 }

@@ -17,6 +17,22 @@ export type Bindings = {
     IMAGE_QUALITY: string
     // 授权密钥（Bearer 认证）
     AUTH_TOKEN: string
+    // 是否允许未认证访问（AUTH_TOKEN 为空时）。默认 false，仅显式设置为 true 才允许
+    ALLOW_UNAUTHENTICATED?: string
+    // 是否清洗 SVG（默认 true）；显式设置为 false 时拒绝 SVG 上传
+    SVG_SANITIZE?: string
+    // 允许的跨域来源，逗号分隔；为空时不发送 CORS 头
+    CORS_ORIGINS?: string
+    // MCP 允许的 Host 头，逗号分隔
+    MCP_ALLOWED_HOSTS?: string
+    // MCP 允许的 Origin 头，逗号分隔
+    MCP_ALLOWED_ORIGINS?: string
+    // 速率限制：窗口内最大请求数，<=0 表示关闭
+    RATE_LIMIT_MAX?: string
+    // 速率限制窗口（毫秒）
+    RATE_LIMIT_WINDOW_MS?: string
+    // URL 转存时允许下载的最大字节数（默认与 MAX_BODY_SIZE 相同）
+    MAX_DOWNLOAD_SIZE?: string
     // 文件名前缀
     BUCKET_PREFIX: string
     // 存储类型，s3 或 vercel-blob
