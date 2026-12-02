@@ -72,7 +72,7 @@
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vercel": "^68.0.0",
-    "vitest": "^4.1.11",
+    "vitest": "^5.1.2",
     "wrangler": "^4.107.1"
   },
   "config": {
