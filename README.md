@@ -50,8 +50,10 @@
 
 [![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/CaoMeiYouRen/sharp-cloud-uploader)
 
-**注意：由于 Cloudflare Workers 不支持 sharp，所以在 Cloudflare Workers 部署时，图片不会经过 sharp 压缩，仅转存原图。**
+**注意：由于 Cloudflare Workers 不支持 sharp，所以在 Cloudflare Workers 部署时，图片不会经过 sharp 压缩，仅转存原图（SVG 仍会经过安全清洗）。**
 
+> 生产环境请通过 `wrangler secret put AUTH_TOKEN` 设置授权密钥；未设置时上传接口与 `/mcp` 返回 503。
+>
 > 如果想存储到 R2，请将 `STORAGE` 设置为 `r2`，并修改 wrangler.toml 中的 r2_buckets 相关配置。
 
 ### Docker 镜像
@@ -89,7 +91,8 @@ wget https://raw.githubusercontent.com/CaoMeiYouRen/sharp-cloud-uploader/refs/he
 vim docker-compose.yml  # 也可以是你喜欢的编辑器
 ```
 
-> 在公网部署时建议设置 AUTH_TOKEN 环境变量，以避免被他人滥用。
+> 必须设置 `AUTH_TOKEN` 环境变量。未设置时，上传接口与 `/mcp` 会返回 503（失败关闭）。
+> 如确实需要匿名上传，请显式设置 `ALLOW_UNAUTHENTICATED=true`。
 >
 > 请修改 docker-compose.yml 文件中的 environment 字段修改环境变量。
 
@@ -305,7 +308,7 @@ pnpm run mcp:local        # 生产模式，使用编译产物
 POST https://your-app.vercel.app/mcp
 ```
 
-> 若设置了 `AUTH_TOKEN` 环境变量，MCP 客户端需携带 `Authorization: Bearer <token>` 请求头。
+> MCP 客户端需携带 `Authorization: Bearer <token>` 请求头；未配置 `AUTH_TOKEN` 时 `/mcp` 返回 503。
 
 #### 3.3 可用工具
 
@@ -323,7 +326,7 @@ POST https://your-app.vercel.app/mcp
 
 ### 环境变量配置
 
-请参考 [.env](./src/.env) 文件中的注释。
+请参考 [.env.example](./.env.example) 文件中的注释。
 
 ```ini
 # 运行端口
@@ -348,8 +351,31 @@ LOGFILES=false
 # 图片压缩质量(1-100)，默认 90
 # IMAGE_QUALITY=90
 
-# 授权密钥（Bearer 认证）。可选，如果设置，则所有请求都需要携带此密钥
+# 授权密钥（Bearer 认证）。
+# 默认必须设置；未设置时 /upload-from-url、/upload-from-body、/mcp 会返回 503。
 AUTH_TOKEN=
+
+# 是否允许未认证访问，默认 false。
+# 仅在明确需要公开上传能力时设置为 true。
+ALLOW_UNAUTHENTICATED=false
+
+# 是否清洗 SVG，默认 true；显式设置为 false 时拒绝 SVG 上传。
+# 清洗会移除脚本、事件属性、外部引用等内容，SVG 大小上限为 20MB。
+SVG_SANITIZE=true
+
+# 允许的跨域来源，逗号分隔；默认为空，不发送 CORS 响应头。
+# CORS_ORIGINS=https://blog.example.com
+
+# MCP DNS rebinding 防护白名单，逗号分隔；配置后启用。
+# MCP_ALLOWED_HOSTS=example.com
+# MCP_ALLOWED_ORIGINS=https://example.com
+
+# 进程内速率限制：窗口内最大请求数（<=0 关闭）与窗口时长(ms)
+RATE_LIMIT_MAX=600
+RATE_LIMIT_WINDOW_MS=60000
+
+# URL 转存时允许下载的最大字节数，默认与 MAX_BODY_SIZE 相同
+# MAX_DOWNLOAD_SIZE=104857600
 
 # 文件名前缀
 # BUCKET_PREFIX=

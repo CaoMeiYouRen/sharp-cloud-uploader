@@ -25,8 +25,28 @@ IMAGE_QUALITY = 90
 # 在部署到 Vercel Functions 时，受 Vercel Functions 的限制，通过请求体上传时最大不超过 4.5 MB（通过 url 上传则不受限制），详见 https://vercel.com/docs/storage/vercel-blob/server-upload
 # MAX_BODY_SIZE=104857600
 
-# 授权密钥（Bearer 认证）。可选，如果设置，则所有请求都需要携带此密钥
+# 授权密钥（Bearer 认证）。默认必须设置；未设置时上传与 /mcp 返回 503
 # AUTH_TOKEN = ''
+
+# 是否允许未认证访问，默认 false
+ALLOW_UNAUTHENTICATED = false
+
+# 是否清洗 SVG，默认 true；设置为 false 时拒绝 SVG 上传
+SVG_SANITIZE = true
+
+# 允许的跨域来源，逗号分隔；为空时不发送 CORS 头
+# CORS_ORIGINS = ''
+
+# MCP DNS rebinding 防护白名单，逗号分隔；配置后启用
+# MCP_ALLOWED_HOSTS = ''
+# MCP_ALLOWED_ORIGINS = ''
+
+# 进程内速率限制
+RATE_LIMIT_MAX = 600
+RATE_LIMIT_WINDOW_MS = 60000
+
+# URL 转存时允许下载的最大字节数，默认与 MAX_BODY_SIZE 相同
+# MAX_DOWNLOAD_SIZE = 104857600
 
 # 文件名前缀
 # BUCKET_PREFIX=

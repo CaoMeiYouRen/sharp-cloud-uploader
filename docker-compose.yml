@@ -12,5 +12,9 @@ services:
       PORT: 3000
       TZ: "Asia/Shanghai"
       LOGFILES: "true"
+      # 必须设置，否则上传与 /mcp 返回 503
+      # AUTH_TOKEN: "change-me"
+      ALLOW_UNAUTHENTICATED: "false"
+      SVG_SANITIZE: "true"
     volumes:
       - ./logs:/app/logs

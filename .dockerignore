@@ -1,5 +1,9 @@
 node_modules
 npm-debug.log
+.env
+.env.local
+.env.*.local
+!.env.example
 Dockerfile*
 docker-compose*
 .dockerignore
@@ -9,6 +13,9 @@ docker-compose*
 LICENSE
 .vscode
 .github
+.vercel
+.wrangler
+.dev.vars
 assets
 coverage
 docs
