@@ -13,7 +13,7 @@ overrides:
   minimatch: ^10.2.3
   form-data: ^4.0.6
   tar: ^7.5.18
-  undici: ^7.29.1
+  undici: ^7.30.2
   handlebars: "^4.7.10"
   flatted: "^3.4.2"
   rollup: "^4.59.0"
@@ -26,8 +26,12 @@ overrides:
   sharp: ^0.35.4
   "@tootallnate/once": ^2.0.1
   srvx: ^0.11.13
-  "@hono/node-server": ^2.0.12
-  hono: ^4.13.7
+  "@hono/node-server": ^2.1.6
+  hono: ^4.13.23
+  body-parser: ^2.4.0
+  cross-spawn: ^7.1.0
+  fast-xml-parser: ^5.12.1
+  moment: ^2.31.0
   esbuild: ^0.28.1
   uuid: ^11.1.1
   ip-address: ^10.3.1
@@ -37,7 +41,5 @@ overrides:
   ajv@^8: ^8.18.0
   source-map-js: ^1.2.2
   "@vitest/mocker": ^4.1.12
-  moment: ^2.31.0
   zod@4: ^4.6.6
   katex: ^0.18.2
-  fast-xml-parser: ^5.12.0
