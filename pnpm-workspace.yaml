@@ -3,6 +3,11 @@ allowBuilds:
   sharp: true
   workerd: true
 
+# pnpm 因 minimumReleaseAge 冷却期自动排除的精确版本；发布满冷却期后移除（预计 2026-12-20）
+minimumReleaseAgeExclude:
+  - '@isaacs/nonrecursive-glob-match@1.1.8' # minimatch@11.0.18 依赖
+  - minimatch@11.0.18 # 升级以修复安全告警
+
 onlyBuiltDependencies:
   - esbuild
   - sharp
@@ -10,9 +15,9 @@ onlyBuiltDependencies:
 
 overrides:
   ini: ^1.3.6
-  minimatch: ^10.2.3
+  minimatch: ^11.0.18
   form-data: ^4.0.6
-  tar: ^7.5.24
+  tar: ^8.1.9
   undici: ^7.30.2
   handlebars: "^4.7.10"
   flatted: "^3.4.2"
@@ -43,3 +48,10 @@ overrides:
   "@vitest/mocker": ^4.1.12
   zod@4: ^4.6.6
   katex: ^0.18.2
+  ws: ^8.23.3
+  glob: ^14.0.9
+  semver@^6: ^6.3.2
+  semver@^7: ^7.8.6
+
+patchedDependencies:
+  commitizen@4.3.2: patches/commitizen@4.3.2.patch
