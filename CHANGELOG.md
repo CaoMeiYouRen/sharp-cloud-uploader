@@ -1,5 +1,12 @@
 # sharp-cloud-uploader
 
+## [2.0.1](https://github.com/CaoMeiYouRen/sharp-cloud-uploader/compare/v2.0.0...v2.0.1) (2026-12-18)
+
+
+### 🐛 Bug 修复
+
+* **ci:** Docker 构建前复制 patches 目录 ([169076e](https://github.com/CaoMeiYouRen/sharp-cloud-uploader/commit/169076e))
+
 # [2.0.0](https://github.com/CaoMeiYouRen/sharp-cloud-uploader/compare/v1.5.0...v2.0.0) (2026-12-02)
 
 # [1.5.0](https://github.com/CaoMeiYouRen/sharp-cloud-uploader/compare/v1.4.0...v1.5.0) (2026-10-22)
