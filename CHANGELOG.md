@@ -1,5 +1,12 @@
 # sharp-cloud-uploader
 
+## [2.0.2](https://github.com/CaoMeiYouRen/sharp-cloud-uploader/compare/v2.0.1...v2.0.2) (2026-12-22)
+
+
+### 🐛 Bug 修复
+
+* **deps:** 升级 vite 至 8.4.5 修复安全告警 ([d4868e2](https://github.com/CaoMeiYouRen/sharp-cloud-uploader/commit/d4868e2))
+
 ## [2.0.1](https://github.com/CaoMeiYouRen/sharp-cloud-uploader/compare/v2.0.0...v2.0.1) (2026-12-18)
 
 
