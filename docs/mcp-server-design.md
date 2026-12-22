@@ -602,7 +602,7 @@ curl -X POST https://your-app.vercel.app/mcp \
 
 ### 依赖关系
 
-- `@modelcontextprotocol/sdk` 内置依赖 `hono@^4.11.4`，与项目现有 hono 版本兼容
+- `@modelcontextprotocol/sdk` 声明依赖 `hono@^4.11.4`，但远程传输使用 Web Standard API，不直接依赖 Hono；项目通过 pnpm override 统一为 `hono@^5.0.5`，避免安装双版本
 - `@modelcontextprotocol/sdk` 支持 `zod@^3.25 || ^4.0`
 - `@modelcontextprotocol/sdk` 已包含 `@modelcontextprotocol/server`、`@modelcontextprotocol/node`、`@modelcontextprotocol/hono` 等子包导出
 
@@ -614,7 +614,7 @@ curl -X POST https://your-app.vercel.app/mcp \
 |------|------|---------|
 | Cloudflare Workers 不支持 MCP（缺少 Node.js API） | 中 | 明确文档标注，Gate 检查 `IS_CLOUDFLARE_WORKERS` 时跳过 MCP Server 初始化 |
 | Vercel Serverless 冷启动对 MCP 会话的影响 | 低 | 使用无状态模式，每次请求创建新连接 |
-| `@modelcontextprotocol/sdk` 与项目现有依赖的版本冲突 | 低 | SDK 依赖较宽松，且 hono 版本兼容 |
+| `@modelcontextprotocol/sdk` 与项目现有依赖的版本冲突 | 低 | SDK 声明的 Hono 版本仅用于示例，通过 pnpm override 统一到 `hono@^5.0.5` 并以回归测试验证 |
 | MCP Streamable HTTP 协议变更 | 低 | 固定 SDK 版本，等协议稳定后再升级 |
 
 ---
