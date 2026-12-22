@@ -324,6 +324,15 @@ describe('Routes', () => {
     })
 })
 
+describe('Not Found', () => {
+    it('returns JSON 404 for unknown routes', async () => {
+        const res = await app.request('/does-not-exist', { method: 'GET' })
+        expect(res.status).toBe(404)
+        const body = await res.json()
+        expect(body).toEqual({ status: 404, message: 'Cannot GET /does-not-exist' })
+    })
+})
+
 describe('MCP Route', () => {
     beforeEach(() => {
         process.env.AUTH_TOKEN = ''
@@ -346,6 +355,31 @@ describe('MCP Route', () => {
             body: JSON.stringify({}),
         })
         expect(res.status).toBeGreaterThanOrEqual(200)
+    })
+
+    it('completes MCP initialize handshake with server info', async () => {
+        const res = await app.request('/mcp', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json, text/event-stream',
+            },
+            body: JSON.stringify({
+                jsonrpc: '2.0',
+                id: 1,
+                method: 'initialize',
+                params: {
+                    protocolVersion: '2025-06-18',
+                    capabilities: {},
+                    clientInfo: { name: 'test-client', version: '1.0.0' },
+                },
+            }),
+        })
+        expect(res.status).toBe(200)
+        expect(res.headers.get('content-type')).toContain('text/event-stream')
+        const text = await res.text()
+        expect(text).toContain('"serverInfo"')
+        expect(text).toContain('"protocolVersion"')
     })
 
     it('rejects MCP requests when authentication is not configured', async () => {
