@@ -22,7 +22,8 @@ overrides:
   flatted: "^3.4.2"
   rollup: "^4.59.0"
   fast-uri: ^3.1.6
-  js-yaml: ^4.3.1
+  # js-yaml 4.x <4.3.3 受 GHSA-2xrw-5p2q-h55j 影响，修复版 4.3.3+
+  js-yaml: ^4.3.3
   path-to-regexp: ^8.4.0
   brace-expansion@^1: ^1.1.16
   brace-expansion@^2: ^2.0.3
@@ -47,7 +48,8 @@ overrides:
   source-map-js: ^1.2.2
   zod@4: ^4.6.6
   katex: ^0.18.2
-  ws: ^8.23.3
+  # ws 8.x 目标 8.23.4：覆盖 GHSA-rx28-c24h-x234 / GHSA-w7p6-25gg-jppr 及同日新公告（修复版 8.23.4+）
+  ws: ^8.23.4
   glob: ^14.0.9
   # domutils 4.0.2 受 GHSA-67qx-9g9r-35qr / GHSA-42h4-gpjh-8xhf 等告警影响，修复版 4.1.0+
   domutils: ^4.1.2
