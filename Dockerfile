@@ -1,7 +1,6 @@
 # 自建镜像 caomeiyouren/alpine-nodejs 依赖 Alpine 仓库的 nodejs 包，
 # Alpine 尚未提供 24.22.1 时重建也无法修复 CVE-2026-111497。
 # 临时改用官方镜像钉住已修复版本；待自建镜像发布 24.22.1 后再切回。
-# 网络受限时可用 --build-arg NODE_IMAGE=public.ecr.aws/docker/library/node:24.22.1-alpine
 ARG NODE_IMAGE=node:24.22.1-alpine
 
 FROM ${NODE_IMAGE} AS nodejs
